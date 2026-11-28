@@ -1,5 +1,6 @@
 ///|
 /// Returns a JSON envelope. Keep the preview as text to preserve exact integers.
+#export_name("preview")
 pub fn preview(source : String) -> String {
   try {
     let inferred = @dhall.check(source).display()

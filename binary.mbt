@@ -28,8 +28,8 @@ fn cbor_expr(e : Expr, depth : Int32) -> Cbor raise DhallError {
     Variable(n, k) => CArray([CText(n), ci(k)])
     Boolean(b) => CBool(b)
     Natural(n) => CArray([ci(15), CInt(@bigint.BigInt::from_int64(n))])
-    BigNatural(s) => CArray([ci(15), CInt(@bigint.BigInt::from_string(s))])
-    Integer(s) => CArray([ci(16), CInt(@bigint.BigInt::from_string(s))])
+    BigNatural(s) => CArray([ci(15), CInt(try! @string.parse_bigint(s))])
+    Integer(s) => CArray([ci(16), CInt(try! @string.parse_bigint(s))])
     Real(d) => CDouble(d)
     ByteLiteral(bs) => CArray([ci(33), CBytes(bs)])
     DateLiteral(y, m, d) => CArray([ci(30), ci(y), ci(m), ci(d)])
@@ -40,7 +40,7 @@ fn cbor_expr(e : Expr, depth : Int32) -> Cbor raise DhallError {
         ci(m),
         CDecimal(
           @bigint.BigInt::from_int(-fraction.length()),
-          @bigint.BigInt::from_string(s.to_string() + fraction),
+          try! @string.parse_bigint(s.to_string() + fraction),
         ),
       ])
     TimeZoneLiteral(minutes) => {

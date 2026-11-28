@@ -9,7 +9,6 @@ pkgtype(kind: "foreign_library")
 options(
   link: {
     "wasm-gc": {
-      "exports": [ "preview" ],
       "use-js-builtin-string": true,
       "imported-string-constants": "_",
     },

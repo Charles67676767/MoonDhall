@@ -127,7 +127,7 @@ fn nat(n : @bigint.BigInt) -> Expr {
 fn number(e : Expr) -> @bigint.BigInt? {
   match e {
     Natural(n) => Some(@bigint.BigInt::from_int64(n))
-    BigNatural(s) | Integer(s) => Some(@bigint.BigInt::from_string(s))
+    BigNatural(s) | Integer(s) => Some(try! @string.parse_bigint(s))
     _ => None
   }
 }
@@ -229,15 +229,15 @@ fn reduce_builtin(
     ("Integer/show", [Integer(s)]) =>
       Some(Text(if s.has_prefix("-") { s } else { "+" + s }))
     ("Integer/toDouble", [Integer(s)]) =>
-      Some(Real(integer_double(@bigint.BigInt::from_string(s))))
+      Some(Real(integer_double(try! @string.parse_bigint(s))))
     ("Integer/negate", [Integer(s)]) =>
-      Some(Integer((-@bigint.BigInt::from_string(s)).to_string()))
+      Some(Integer((-(try! @string.parse_bigint(s))).to_string()))
     ("Integer/clamp", [Integer(s)]) => {
-      let n = @bigint.BigInt::from_string(s)
+      let n = try! @string.parse_bigint(s)
       Some(nat(if n < 0 { @bigint.BigInt::from_int(0) } else { n }))
     }
     ("Integer/abs", [Integer(s)]) => {
-      let n = @bigint.BigInt::from_string(s)
+      let n = try! @string.parse_bigint(s)
       Some(nat(if n < 0 { -n } else { n }))
     }
     ("Date/show", [DateLiteral(_, _, _) as value])
@@ -386,7 +386,7 @@ fn normal(e : Expr, budget : Budget, depth : Int32) -> Expr raise DhallError {
     }
     Lambda(n, t, b) => Lambda(n, norm(t), norm(b))
     Pi(n, t, b) => Pi(n, norm(t), norm(b))
-    Integer(s) => Integer(@bigint.BigInt::from_string(s).to_string())
+    Integer(s) => Integer((try! @string.parse_bigint(s)).to_string())
     ToMap(r, t) => {
       let r = norm(r)
       match r {

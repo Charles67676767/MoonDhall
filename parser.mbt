@@ -316,7 +316,7 @@ fn number_expr(s : String, offset : Int32) -> Expr raise DhallError {
   }
   if magnitude.has_prefix("0x") || magnitude.has_prefix("0b") {
     let radix = if magnitude.has_prefix("0x") { 16 } else { 2 }
-    let n = @bigint.BigInt::from_string(magnitude[2:].to_owned(), radix~)
+    let n = try! @string.parse_bigint(magnitude[2:].to_owned(), radix~)
     return if signed {
       Integer((if s.has_prefix("-") { -n } else { n }).to_string())
     } else {
@@ -331,7 +331,7 @@ fn number_expr(s : String, offset : Int32) -> Expr raise DhallError {
   } else if s.has_prefix("+") || s.has_prefix("-") {
     Integer(if s.has_prefix("+") { s[1:].to_owned() } else { s })
   } else {
-    let n = @bigint.BigInt::from_string(s)
+    let n = try! @string.parse_bigint(s)
     if n.compare_int64(9223372036854775807L) <= 0 {
       Natural(n.to_int64())
     } else {

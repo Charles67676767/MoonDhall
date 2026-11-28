@@ -1,4 +1,5 @@
 ///|
+#derive(Debug)
 pub suberror DhallError {
   Syntax(String, Int32)
   TypeError(String)
@@ -9,10 +10,11 @@ pub suberror DhallError {
   MissingImport(String)
   UnavailableImport(String)
   BinaryError(String)
-} derive(Debug)
+}
 
 ///|
 /// One syntax tree represents terms and types.
+#derive(Debug, Eq)
 pub(all) enum Expr {
   At(Int32, Int32, Expr)
   Boolean(Bool)
@@ -48,21 +50,23 @@ pub(all) enum Expr {
   With(Expr, Array[String?], Expr)
   Assert(Expr)
   Import(ImportSpec)
-} derive(Debug, Eq)
+}
 
 ///|
+#derive(Debug, Eq)
 pub(all) struct ImportSpec {
   path : String
   mode : String
   hash : String?
   headers : Expr?
-} derive(Debug, Eq)
+}
 
 ///|
 /// A normalized inferred type.
+#derive(Debug, Eq)
 pub(all) struct Type {
   expression : Expr
-} derive(Debug, Eq)
+}
 
 ///|
 pub fn Type::display(self : Type) -> String {

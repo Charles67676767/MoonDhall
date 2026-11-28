@@ -1,11 +1,12 @@
 ///|
 /// Host-provided import data. Keys are origin + newline + written import path.
 /// A missing source records an unavailable resource, enabling import alternatives.
+#derive(Debug)
 pub(all) struct ImportSource {
   key : String
   location : String
   source : String?
-} derive(Debug)
+}
 
 ///|
 pub extend ImportSource with @debug.Debug::{to_repr}

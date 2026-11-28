@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq)
 priv enum TokenKind {
   Word(String)
   Number(String)
@@ -8,7 +9,7 @@ priv enum TokenKind {
   Label(String)
   Symbol(String)
   End
-} derive(Debug, Eq)
+}
 
 ///|
 priv struct Token {

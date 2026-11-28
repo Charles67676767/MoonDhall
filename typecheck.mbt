@@ -96,7 +96,7 @@ fn infer(e : Expr, ctx : Array[Expr], depth : Int32) -> Expr raise DhallError {
       Builtin("Natural")
     }
     BigNatural(s) => {
-      if @bigint.BigInt::from_string(s) < 0 {
+      if (try! @string.parse_bigint(s)) < 0 {
         raise TypeError("Negative Natural")
       }
       Builtin("Natural")

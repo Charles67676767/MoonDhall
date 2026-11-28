@@ -2,7 +2,7 @@
 
 用 MoonBit 实现的 Dhall 配置语言：在生成 JSON 前检查类型，用函数和类型参数复用配置，用导入拆分文件，并用语义哈希固定依赖。
 
-当前版本为 **0.1.0**。语言核心、类型检查、规范化、CBOR 和 SHA-256 均由 MoonBit 实现；文件和 HTTP 命令行由 Node.js 适配器提供。已通过固定 Dhall 规范快照的全部 1,525 项官方审计用例。准确范围见 [兼容性说明](docs/compatibility.md)。
+当前版本为 **0.1.1**。语言核心、类型检查、规范化、CBOR 和 SHA-256 均由 MoonBit 实现；文件和 HTTP 命令行由 Node.js 适配器提供。已通过固定 Dhall 规范快照的全部 1,525 项官方审计用例。准确范围见 [兼容性说明](docs/compatibility.md)。
 
 ```dhall
 let Port = Natural
@@ -13,7 +13,15 @@ in { api = service "api" 8080, admin = service "admin" 9090 }
 
 ## 安装与运行
 
-需要 MoonBit 工具链（`moonc >= 0.10.16`）和 Node.js 20 或以上。CI 固定使用 `moonc 0.10.18+6c83a7f62`，库只依赖 MoonBit 标准库。native 后端另需 C 工具链。
+需要 MoonBit 工具链（`moonc >= 1.0.0-rc1`）和 Node.js 20 或以上。CI 固定使用 `moonc 1.0.0-rc1+3c0520448`，库只依赖 MoonBit 标准库。native 后端另需 C 工具链。
+
+Linux / macOS 可安装与 CI 一致的工具链后核对版本：
+
+```sh
+curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- '1.0.0-rc1+3c0520448'
+export PATH="$HOME/.moon/bin:$PATH"
+moon version --all
+```
 
 ```sh
 git clone https://github.com/Charles67676767/MoonDhall.git
@@ -77,7 +85,7 @@ python -m http.server 8000 --bind 127.0.0.1
 在已有的 MoonBit 项目中安装库：
 
 ```sh
-moon add Charles67676767/MoonDhall@0.1.0
+moon add Charles67676767/MoonDhall@0.1.1
 ```
 
 在使用该库的 `moon.pkg` 中添加：
