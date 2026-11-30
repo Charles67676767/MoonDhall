@@ -14,7 +14,7 @@ Reference scope includes grammar, substitution, universes/dependent typing, norm
 
 ## Runtime and hashing
 
-MoonBit core is distributed with the toolchain under Apache-2.0. The project uses bigint, float, JSON, UTF-8 and string facilities. SHA-256 is independently implemented from FIPS 180-4, including its standard initial values and round constants: https://csrc.nist.gov/pubs/fips/180-4/upd1/final
+MoonBit core is distributed with the toolchain under Apache-2.0. The complete core NOTICE, including its transitive copyright and license statements, is preserved in NOTICE. The upstream Apache-2.0 text is preserved in licenses/moonbit-core-LICENSE. LICENSE, NOTICE and the licenses directory must accompany redistributed compiled JS, Wasm and native artifacts. The browser example exposes links to both files. The project uses bigint, float, JSON, UTF-8 and string facilities. SHA-256 is independently implemented from FIPS 180-4, including its standard initial values and round constants: https://csrc.nist.gov/pubs/fips/180-4/upd1/final
 
 Node.js provides host I/O. Its crypto API verifies persisted semantic cache bytes; expression normalization and semantic hashing are implemented in MoonBit.
 

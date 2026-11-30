@@ -2,7 +2,7 @@
 
 用 MoonBit 实现的 Dhall 配置语言：在生成 JSON 前检查类型，用函数和类型参数复用配置，用导入拆分文件，并用语义哈希固定依赖。
 
-当前版本为 **0.1.2**。语言核心、类型检查、规范化、CBOR 和 SHA-256 均由 MoonBit 实现；文件和 HTTP 命令行由 Node.js 适配器提供。已通过固定 Dhall 规范快照的全部 1,525 项官方审计用例。准确范围见 [兼容性说明](docs/compatibility.md)。
+当前版本为 **0.1.3**。语言核心、类型检查、规范化、CBOR 和 SHA-256 均由 MoonBit 实现；文件和 HTTP 命令行由 Node.js 适配器提供。已通过固定 Dhall 规范快照的全部 1,525 项官方审计用例。准确范围见 [兼容性说明](docs/compatibility.md)。
 
 ```dhall
 let Port = Natural
@@ -85,7 +85,7 @@ python -m http.server 8000 --bind 127.0.0.1
 在已有的 MoonBit 项目中安装库：
 
 ```sh
-moon add Charles67676767/MoonDhall@0.1.2
+moon add Charles67676767/MoonDhall@0.1.3
 ```
 
 在使用该库的 `moon.pkg` 中添加：
@@ -141,3 +141,5 @@ GitHub Actions 覆盖检查、构建、四后端测试、示例、CLI、固定�
 ## 来源与许可证
 
 Apache-2.0，Copyright 2026 Charles67676767。按 Dhall 规范独立实现，未调用其他 Dhall 解释器。来源、版本及许可证见 [SOURCES.md](SOURCES.md)。MoonDhall 与上游 Dhall 项目无隶属关系。
+
+发布生成的 JS、Wasm 或原生程序时，请同时分发仓库中的完整 `LICENSE`、`NOTICE` 和 `licenses/` 目录，后者保留 MoonBit 标准库及其第三方来源的版权与许可声明。浏览器示例提供两份文件的访问链接。

@@ -97,7 +97,7 @@ const usage = [
 const operations = new Set(['json', 'check', 'normalize', 'format', 'hash', 'encode', 'decode']);
 const args = process.argv.slice(2);
 if (args.length === 0 || args.includes('--help')) { console.log(usage); process.exit(0); }
-if (args[0] === '--version') { console.log('MoonDhall 0.1.2'); process.exit(0); }
+if (args[0] === '--version') { console.log('MoonDhall 0.1.3'); process.exit(0); }
 const op = args.shift();
 let file = null, expression = null, output = null, offline = false;
 let cacheDir = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'dhall');

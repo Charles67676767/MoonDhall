@@ -41,6 +41,8 @@ jobs:
           git diff --exit-code
       - name: CLI integration
         run: python3 scripts/check_cli.py
+      - name: Check packaged licenses and attribution
+        run: python3 scripts/check_distribution.py
       - name: Pinned upstream regression profile
         run: python3 scripts/conformance.py --report .local/regression-report.json
       - name: Full upstream compatibility audit
