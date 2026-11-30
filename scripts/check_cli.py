@@ -3,6 +3,7 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from tempfile import TemporaryDirectory
 import json
+import hashlib
 import os
 import subprocess
 import threading
@@ -79,10 +80,17 @@ def main():
                 '"09:00:00.00000000000000000001"'); count += 1
 
         requests = []
+        mutable = {"body": b"42", "status": 200}
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
                 requests.append(self.path)
                 bodies = {"/root": b"./child", "/child": b"40 + 2", "/remote-env": b"env:MOONDHALL_SECRET"}
+                if self.path == "/mutable":
+                    self.send_response(mutable["status"])
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(mutable["body"])
+                    return
                 if self.path == "/redirect":
                     self.send_response(302)
                     self.send_header("Location", "/root")
@@ -114,6 +122,33 @@ def main():
                    + ' = toMap { Test = "example" } }'}
             require(run("json", "-e", url + '/with-header using (toMap { Test = "wrong" })',
                         "--no-cache", env=env), "true"); count += 1
+            mutable_url = url + "/mutable"
+            expression = mutable_url + " ? 9"
+            require(run("json", "-e", expression, "--cache-dir", cache), "42"); count += 1
+            mutable["body"] = b"43"
+            require(run("json", "-e", expression, "--cache-dir", cache), "43"); count += 1
+            # Legacy URL-only caches must never revive stale or unavailable imports.
+            cache.mkdir(exist_ok=True)
+            legacy = cache / (hashlib.sha256(mutable_url.encode()).hexdigest() + ".json")
+            legacy.write_text(json.dumps({"url": mutable_url, "source": "42"}))
+            mutable["status"] = 404
+            before = requests.count("/mutable")
+            require(run("json", "-e", expression, "--cache-dir", cache), "9")
+            assert requests.count("/mutable") == before + 1; count += 1
+            before = len(requests)
+            require(run("json", "-e", expression, "--cache-dir", cache, "--offline"), "9")
+            assert len(requests) == before; count += 1
+            reject(run("json", "-e", mutable_url, "--cache-dir", cache, "--offline")); count += 1
+            mutable["status"] = 200
+            mutable["body"] = b"44"
+            mutable_digest = require(run("hash", "-e", "44"))
+            mutable_pinned = mutable_url + " sha256:" + mutable_digest
+            require(run("json", "-e", mutable_pinned, "--cache-dir", cache), "44"); count += 1
+            mutable["status"] = 404
+            before = len(requests)
+            require(run("json", "-e", mutable_pinned, "--cache-dir", cache, "--offline"), "44")
+            assert len(requests) == before; count += 1
+            require(run("json", "-e", mutable_pinned + " ? 9", "--no-cache"), "9"); count += 1
             requests.clear()
             digest = require(run("hash", "-e", "42"))
             semantic = temp / "semantic" / "dhall"
@@ -126,7 +161,7 @@ def main():
             pinned = url + "/root sha256:" + digest
             require(run("json", "-e", pinned, "--cache-dir", cache), "42"); count += 1
             assert requests.count("/root") == 1 and requests.count("/child") == 1
-            assert (Path(os.environ["XDG_CACHE_HOME"]) / "dhall" / ("1220" + digest)).read_bytes() == encoded.stdout
+            assert (cache / ("1220" + digest)).read_bytes() == encoded.stdout
             require(run("json", "-e", pinned, "--cache-dir", cache, "--offline"), "42")
             assert requests.count("/root") == 1 and requests.count("/child") == 1; count += 1
             wrong = require(run("hash", "-e", "43"))

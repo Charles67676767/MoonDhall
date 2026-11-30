@@ -2,7 +2,7 @@
 
 用 MoonBit 实现的 Dhall 配置语言：在生成 JSON 前检查类型，用函数和类型参数复用配置，用导入拆分文件，并用语义哈希固定依赖。
 
-当前版本为 **0.1.1**。语言核心、类型检查、规范化、CBOR 和 SHA-256 均由 MoonBit 实现；文件和 HTTP 命令行由 Node.js 适配器提供。已通过固定 Dhall 规范快照的全部 1,525 项官方审计用例。准确范围见 [兼容性说明](docs/compatibility.md)。
+当前版本为 **0.1.2**。语言核心、类型检查、规范化、CBOR 和 SHA-256 均由 MoonBit 实现；文件和 HTTP 命令行由 Node.js 适配器提供。已通过固定 Dhall 规范快照的全部 1,525 项官方审计用例。准确范围见 [兼容性说明](docs/compatibility.md)。
 
 ```dhall
 let Port = Natural
@@ -43,7 +43,7 @@ node scripts/moondhall.mjs decode config.dhallb
 node scripts/moondhall.mjs --help
 ```
 
-`format` 保留源文件的导入，重新输出语法；求值命令先解析依赖。`hash` 输出 64 位十六进制摘要，在导入后写成 `sha256:<摘要>`。HTTP(S) 支持相对链式导入、语义完整性校验和磁盘缓存；`--cache-dir DIR`、`--offline`、`--no-cache` 控制缓存。命中原始资源缓存后仍校验声明的语义哈希。默认目录是 `~/.cache/moondhall/imports`；清理目录可刷新未固定哈希的资源。CLI 支持行内及按来源配置的请求头、同源重定向和标准 Dhall 语义缓存。
+`format` 保留源文件的导入，重新输出语法；求值命令先解析依赖。`hash` 输出 64 位十六进制摘要，在导入后写成 `sha256:<摘要>`。HTTP(S) 支持相对链式导入、语义完整性校验和磁盘语义缓存。未固定哈希的远程导入每次运行重新请求；旧版按 URL 保存的原始响应文件会被忽略。只有匹配声明 SHA-256 的规范化 CBOR 可以跨进程复用。默认缓存目录为 XDG 缓存目录下的 `dhall`（通常为 `~/.cache/dhall`）；`--cache-dir DIR` 指定语义缓存目录，`--offline` 禁止网络访问，`--no-cache` 禁用缓存读写。离线时未命中语义缓存的导入视为不可用，可触发 `?` 回退。CLI 支持行内及按来源配置的请求头、同源重定向和跨域检查。
 
 便携的单表达式入口也保留：
 
@@ -85,7 +85,7 @@ python -m http.server 8000 --bind 127.0.0.1
 在已有的 MoonBit 项目中安装库：
 
 ```sh
-moon add Charles67676767/MoonDhall@0.1.1
+moon add Charles67676767/MoonDhall@0.1.2
 ```
 
 在使用该库的 `moon.pkg` 中添加：

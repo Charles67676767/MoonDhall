@@ -16,7 +16,7 @@ Reference scope includes grammar, substitution, universes/dependent typing, norm
 
 MoonBit core is distributed with the toolchain under Apache-2.0. The project uses bigint, float, JSON, UTF-8 and string facilities. SHA-256 is independently implemented from FIPS 180-4, including its standard initial values and round constants: https://csrc.nist.gov/pubs/fips/180-4/upd1/final
 
-Node.js provides host I/O. Its crypto API names URL cache files only; semantic hashing is implemented in MoonBit.
+Node.js provides host I/O. Its crypto API verifies persisted semantic cache bytes; expression normalization and semantic hashing are implemented in MoonBit.
 
 ## Project license
 

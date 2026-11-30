@@ -87,19 +87,20 @@ const bridge = path.join(root, '_build/js/debug/build/cmd/bridge/bridge.js');
 const usage = [
 'MoonDhall',
 'Usage: node scripts/moondhall.mjs <json|check|normalize|format|hash|encode|decode>',
-'       [FILE|-|--expression TEXT] [-o FILE] [--offline] [--cache-dir DIR]',
+'       [FILE|-|--expression TEXT] [-o FILE] [--offline] [--cache-dir DIR] [--no-cache]',
 'Examples:',
 '  node scripts/moondhall.mjs json examples/services/config.dhall',
 '  node scripts/moondhall.mjs check --expression "Some 1"',
 'encode writes raw CBOR; decode reads raw CBOR. Other commands use UTF-8.',
+'Only verified SHA-256 semantic imports are cached. --offline forbids network access.',
 'Build first: moon build --target js'].join('\n');
 const operations = new Set(['json', 'check', 'normalize', 'format', 'hash', 'encode', 'decode']);
 const args = process.argv.slice(2);
 if (args.length === 0 || args.includes('--help')) { console.log(usage); process.exit(0); }
-if (args[0] === '--version') { console.log('MoonDhall 0.1.0-dev'); process.exit(0); }
+if (args[0] === '--version') { console.log('MoonDhall 0.1.2'); process.exit(0); }
 const op = args.shift();
 let file = null, expression = null, output = null, offline = false;
-let cacheDir = path.join(os.homedir(), '.cache', 'moondhall', 'imports');
+let cacheDir = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'dhall');
 function argument(flag) {
   if (!args.length) throw new Error('Missing value for ' + flag);
   return args.shift();
@@ -118,12 +119,13 @@ try {
     else file = a;
   }
   if (file !== null && expression !== null) throw new Error('Choose a file or --expression');
-  if (!fs.existsSync(bridge)) throw new Error('Build first: moon build --target js');
+  if (!fs.existsSync(bridge)) throw new Error('Only verified SHA-256 semantic imports are cached. --offline forbids network access.',
+'Build first: moon build --target js');
   const origin = pathToFileURL(path.resolve(file && file !== '-' ? file : '__stdin__.dhall')).href;
   const raw = expression !== null ? Buffer.from(expression) : fs.readFileSync(file && file !== '-' ? file : 0);
   if (raw.length > 1048576) throw new Error('Input exceeds 1 MiB');
   const request = { op, origin, source: op === 'decode' ? raw.toString('hex') : new TextDecoder('utf-8', { fatal: true }).decode(raw), sources: [] };
-  const semanticDir = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'dhall');
+  const semanticDir = cacheDir;
   let result;
   for (let iteration = 0; iteration < 1024; iteration++) {
     const child = spawnSync(process.execPath, [bridge], { input: JSON.stringify(request), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 30000 });
@@ -196,43 +198,24 @@ try {
         if (bytes.length > 262144) throw new Error('Import exceeds 256 KiB');
         source = decodeResource(bytes);
       } else if (/^https?:/.test(location)) {
-        const cacheFile = cacheDir && headers.length === 0 && path.join(cacheDir, createHash('sha256').update(mode === 'Bytes' ? 'bytes:' + location : location).digest('hex') + '.json');
-        if (cacheFile && fs.existsSync(cacheFile)) {
-          const cached = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
-          if (cached.url === location && typeof cached.source === 'string') {
-            if (isRemote && new URL(parent).origin !== new URL(location).origin) {
-              if (cached.cors !== '*' && cached.cors !== new URL(parent).origin) throw new Error('Cached cross-origin import denied by CORS');
-            }
-            source = cached.source;
-            location = cached.effectiveUrl || location;
-          }
+        if (offline) throw new Error('Remote import is unavailable in offline cache');
+        const response = await fetchImport(location, headers);
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        if (isRemote && new URL(parent).origin !== new URL(location).origin) {
+          const allowed = response.headers.get('access-control-allow-origin');
+          if (allowed !== '*' && allowed !== new URL(parent).origin) throw new Error('Cross-origin import denied by CORS');
         }
-        if (source === null) {
-          if (offline) throw new Error('Remote import is unavailable in offline cache');
-          const response = await fetchImport(location, headers);
-          if (!response.ok) throw new Error('HTTP ' + response.status);
-          if (isRemote && new URL(parent).origin !== new URL(location).origin) {
-            const allowed = response.headers.get('access-control-allow-origin');
-            if (allowed !== '*' && allowed !== new URL(parent).origin) throw new Error('Cross-origin import denied by CORS');
-          }
-          const reader = response.body.getReader();
-          const chunks = []; let length = 0;
-          while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            length += value.length;
-            if (length > 262144) { await reader.cancel(); throw new Error('Import exceeds 256 KiB'); }
-            chunks.push(value);
-          }
-          source = decodeResource(Buffer.concat(chunks));
-          if (cacheFile) {
-            fs.mkdirSync(cacheDir, { recursive: true });
-            const temporary = cacheFile + '.' + process.pid + '.tmp';
-            fs.writeFileSync(temporary, JSON.stringify({ url: location, effectiveUrl: response.url, source, cors: response.headers.get('access-control-allow-origin') }));
-            fs.renameSync(temporary, cacheFile);
-          }
-          location = response.url || location;
+        const reader = response.body.getReader();
+        const chunks = []; let length = 0;
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          length += value.length;
+          if (length > 262144) { await reader.cancel(); throw new Error('Import exceeds 256 KiB'); }
+          chunks.push(value);
         }
+        source = decodeResource(Buffer.concat(chunks));
+        location = response.url || location;
       } else throw new Error('Unsupported import scheme: ' + location);
       if (source !== null && Buffer.byteLength(source) > (mode === 'Bytes' ? 524288 : 262144)) throw new Error('Import exceeds 256 KiB');
     } catch { source = null; }
