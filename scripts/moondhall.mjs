@@ -56,6 +56,14 @@ function unquotePath(written) {
     ? segment.slice(1, -1) : segment).join('/');
 }
 
+// Dhall file components contain literal characters, not URI query/fragment
+// syntax or existing percent escapes. Encode each component before URL chaining.
+function remoteRelativePath(written) {
+  return unquotePath(written).split('/').map(component =>
+    encodeURIComponent(component).replace(/[!'()*]/g, character =>
+      '%' + character.charCodeAt(0).toString(16).toUpperCase())).join('/');
+}
+
 function environmentName(written) {
   const name = written.slice(4);
   if (!name.startsWith('"')) return name;
@@ -97,7 +105,7 @@ const usage = [
 const operations = new Set(['json', 'check', 'normalize', 'format', 'hash', 'encode', 'decode']);
 const args = process.argv.slice(2);
 if (args.length === 0 || args.includes('--help')) { console.log(usage); process.exit(0); }
-if (args[0] === '--version') { console.log('MoonDhall 0.1.3'); process.exit(0); }
+if (args[0] === '--version') { console.log('MoonDhall 0.1.4'); process.exit(0); }
 const op = args.shift();
 let file = null, expression = null, output = null, offline = false;
 let cacheDir = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'dhall');
@@ -151,8 +159,10 @@ try {
     } else if (written.startsWith('~/')) {
       if (isRemote && mode !== 'Location') throw new Error('Remote imports cannot access home files');
       location = pathToFileURL(path.join(os.homedir(), local.slice(2))).href;
-    } else if (/^https?:/.test(written) || (isRemote && !written.startsWith('/'))) {
-      location = new URL(written, parent).href;
+    } else if (/^https?:/.test(written)) {
+      location = new URL(written).href;
+    } else if (isRemote && !written.startsWith('/')) {
+      location = new URL(remoteRelativePath(written), parent).href;
     } else {
       if (isRemote && mode !== 'Location') throw new Error('Remote imports cannot access local resources');
       const base = parent.startsWith('file:') ? path.dirname(fileURLToPath(parent)) : process.cwd();

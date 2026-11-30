@@ -1,5 +1,6 @@
 """Exercise file/stdin/stdout CLI and real HTTP imports against local fixtures."""
 from pathlib import Path
+from urllib.parse import quote
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from tempfile import TemporaryDirectory
 import json
@@ -81,10 +82,22 @@ def main():
 
         requests = []
         mutable = {"body": b"42", "status": 200}
+        path_cases = [
+            ('./"child file.dhall"', "/paths/child%20file.dhall"),
+            ('./"配置🌙.dhall"', "/paths/" + quote("配置🌙.dhall", safe="")),
+            ('./"a?#%.dhall"', "/paths/a%3F%23%25.dhall"),
+            ('./literal%20.dhall', "/paths/literal%2520.dhall"),
+            ('../"parent file.dhall"', "/parent%20file.dhall"),
+            ('./"dir space"/plain/"nested file.dhall"', "/paths/dir%20space/plain/nested%20file.dhall"),
+            ('./"back\\slash.dhall"', "/paths/back%5Cslash.dhall"),
+        ]
+        routes = {f"/paths/case{i}": source.encode() for i, (source, _) in enumerate(path_cases)}
+        routes.update({target: b"42" for _, target in path_cases})
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
                 requests.append(self.path)
                 bodies = {"/root": b"./child", "/child": b"40 + 2", "/remote-env": b"env:MOONDHALL_SECRET"}
+                bodies.update(routes)
                 if self.path == "/mutable":
                     self.send_response(mutable["status"])
                     self.send_header("Cache-Control", "no-store")
@@ -117,6 +130,15 @@ def main():
             require(run("json", "-e", url + '/with-header using (toMap { Test = "example" })', "--no-cache"),
                     "true"); count += 1
             require(run("json", "-e", url + "/redirect", "--no-cache"), "42"); count += 1
+            for i, (_, target) in enumerate(path_cases):
+                before = len(requests)
+                require(run("json", "-e", url + f"/paths/case{i}", "--no-cache"), "42")
+                assert requests[before:] == [f"/paths/case{i}", target], requests[before:]
+                count += 1
+            require(run("json", "-e", url + "/paths/child%20file.dhall", "--no-cache"), "42"); count += 1
+            (temp / "child file.dhall").write_text("42")
+            (temp / "quoted.dhall").write_text('./"child file.dhall"')
+            require(run("json", temp / "quoted.dhall"), "42"); count += 1
             authority = url.split("//", 1)[1]
             env = {**os.environ, "DHALL_HEADERS": 'toMap { ' + chr(96) + authority + chr(96)
                    + ' = toMap { Test = "example" } }'}
