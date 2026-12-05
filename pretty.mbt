@@ -27,6 +27,11 @@ fn label(s : String) -> String {
 }
 
 ///|
+fn quote_dhall(s : String) -> String {
+  quote_json(s).replace_all(old=interpolation_start()[:], new=("\\$" + "{")[:])
+}
+
+///|
 fn pretty_type(e : Expr) -> String {
   let p = pretty_type
   match e {
@@ -53,11 +58,7 @@ fn pretty_type(e : Expr) -> String {
       ":" +
       pad_decimal(magnitude % 60, 2)
     }
-    Text(s) =>
-      quote_json(s).replace_all(
-        old=interpolation_start()[:],
-        new=("\\$" + "{")[:],
-      )
+    Text(s) => quote_dhall(s)
     Variable(n, k) => label(n) + (if k == 0 { "" } else { "@" + k.to_string() })
     Builtin(n) => n
     Universe(n) =>
@@ -133,13 +134,13 @@ fn pretty_type(e : Expr) -> String {
     Interpolate(ps, tail) => {
       let mut s = "\""
       for (prefix, x) in ps {
-        let quoted = quote_json(prefix).to_array()
+        let quoted = quote_dhall(prefix).to_array()
         s += chars_text(quoted, 1, quoted.length() - 1) +
           interpolation_start() +
           p(x) +
           "}"
       }
-      let quoted = quote_json(tail).to_array()
+      let quoted = quote_dhall(tail).to_array()
       s + chars_text(quoted, 1, quoted.length() - 1) + "\""
     }
     Import(spec) =>

@@ -44,6 +44,23 @@ def main():
         reject(run(*arguments)); count += 1
     assert "Usage:" in require(run("--help")); count += 1
     reject(run("json", "-", data=b"\xff")); count += 1
+    # Check actual text emitted by the CLI, not only its internal syntax tree.
+    for source in [
+        r'\(x : Text) -> "\${HOME} ${x} \${TAIL}"',
+        r'\(x : Text) -> "quote \" slash \\\${HOME} ${x}\t\n"',
+        "-0.0", "0.0", "{ value = -0.0 }",
+    ]:
+        expected_type = require(run("check", "-e", source))
+        expected_hash = require(run("hash", "-e", source))
+        encoded = run("encode", "-e", source)
+        assert encoded.returncode == 0, encoded.stderr
+        outputs = [require(run("format", "-e", source)),
+                   require(run("normalize", "-e", source)),
+                   require(run("decode", "-", data=encoded.stdout))]
+        for output in outputs:
+            require(run("check", "-e", output), expected_type)
+            require(run("hash", "-e", output), expected_hash)
+            count += 1
     for file in ["examples/imports/main.dhall", "examples/polymorphic/config.dhall"]:
         expected = json.loads((ROOT / file).with_suffix(".json").read_text(encoding="utf-8"))
         actual = json.loads(require(run("json", ROOT / file)))

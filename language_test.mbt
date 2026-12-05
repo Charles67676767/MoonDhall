@@ -162,6 +162,79 @@ test "formatting round trips normalized values" {
 }
 
 ///|
+test "literal interpolation markers survive all Dhall text output paths" {
+  let templates = [
+    (
+      #|\(x : Text) -> "\${HOME} ${x} \${TAIL}"
+    ),
+    (
+      #|\(x : Text) -> "${x} literal \${TAIL}"
+    ),
+    (
+      #|\(x : Text) -> "\${HOME} literal ${x}"
+    ),
+    (
+      #|\(x : Text) -> "slash \\\${HOME}, quote \"; ${x}; tab\t newline\n 🌙 \${TAIL}"
+    ),
+    (
+      #|"\${HOME}"
+    ),
+    (
+      #|\(x : Text) -> ''
+      #|  ''${HOME} ${x} ''${TAIL}
+      #|  ''
+    ),
+  ]
+  for source in templates {
+    let expected = @MoonDhall.semantic_hash(source)
+    let outputs = [
+      @MoonDhall.format(source),
+      @MoonDhall.format_expr(@MoonDhall.normalize(source)),
+      @MoonDhall.format_expr(@MoonDhall.decode(@MoonDhall.encode(source))),
+    ]
+    for output in outputs {
+      assert_eq(
+        @MoonDhall.check(output).display(),
+        @MoonDhall.check(source).display(),
+      )
+      assert_eq(@MoonDhall.semantic_hash(output), expected, msg=output)
+      assert_true(@MoonDhall.equivalent(source, output), msg=output)
+    }
+  }
+}
+
+///|
+test "signed zero survives printed and CBOR round trips" {
+  assert_false(
+    @MoonDhall.semantic_hash("-0.0") == @MoonDhall.semantic_hash("0.0"),
+  )
+  for source in ["-0.0", "0.0", "-0e0", "{ d = -0.0 }", "Double/show -0.0"] {
+    for
+      output in [
+        @MoonDhall.format(source),
+        @MoonDhall.format_expr(@MoonDhall.normalize(source)),
+        @MoonDhall.format_expr(@MoonDhall.decode(@MoonDhall.encode(source))),
+      ] {
+      assert_eq(
+        @MoonDhall.semantic_hash(output),
+        @MoonDhall.semantic_hash(source),
+        msg=output,
+      )
+    }
+  }
+  assert_eq(@MoonDhall.to_json("Double/show -0.0"), "\"-0.0\"")
+  for hex in ["f98000", "fa80000000", "fb8000000000000000"] {
+    let decoded = @MoonDhall.decode(@MoonDhall.hex_to_bytes(hex))
+    let output = @MoonDhall.format_expr(decoded)
+    assert_eq(output, "-0.0")
+    assert_eq(
+      @MoonDhall.semantic_hash(output),
+      @MoonDhall.semantic_hash("-0.0"),
+    )
+  }
+}
+
+///|
 test "Integer to Double uses round to nearest ties to even" {
   assert_eq(
     @MoonDhall.to_json("Integer/toDouble +9007199254740993"),

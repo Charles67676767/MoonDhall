@@ -607,7 +607,9 @@ fn quote_json(s : String) -> String {
 
 ///|
 fn double_text(d : Double) -> String {
-  if d.is_nan() {
+  if d.reinterpret_as_uint64() == 0x8000000000000000UL {
+    "-0.0"
+  } else if d.is_nan() {
     "NaN"
   } else if d.is_inf() {
     if d < 0.0 {
