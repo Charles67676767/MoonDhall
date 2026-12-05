@@ -7,6 +7,9 @@ target
 AGENTS.md
 .githooks/
 .local/
+__pycache__/
+*.pyc
+*.pyo
 .env
 .env.*
 *.log

@@ -68,13 +68,14 @@ fn pretty_type(e : Expr) -> String {
         _ => "Sort"
       }
     Let(n, t, v, b) =>
-      "let " +
+      "(let " +
       label(n) +
       t.map(x => " : " + p(x)).unwrap_or("") +
       " = " +
       p(v) +
       " in " +
-      p(b)
+      p(b) +
+      ")"
     Lambda(n, t, b) => "(\\(" + label(n) + " : " + p(t) + ") -> " + p(b) + ")"
     Pi(n, t, b) =>
       if n == "_" && !uses_zero(b, 0) {
@@ -82,7 +83,7 @@ fn pretty_type(e : Expr) -> String {
       } else {
         "(forall (" + label(n) + " : " + p(t) + ") -> " + p(b) + ")"
       }
-    Apply(Builtin("List"), t) => "List (" + p(t) + ")"
+    Apply(Builtin("List"), t) => "(List " + p(t) + ")"
     Apply(f, x) => "(" + p(f) + " " + p(x) + ")"
     Record(fs) =>
       if fs.is_empty() {
@@ -123,7 +124,7 @@ fn pretty_type(e : Expr) -> String {
       " = " +
       p(v) +
       ")"
-    Assert(x) => "assert : " + p(x)
+    Assert(x) => "(assert : " + p(x) + ")"
     Merge(h, u, t) =>
       "(merge " +
       p(h) +

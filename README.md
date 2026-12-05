@@ -2,7 +2,7 @@
 
 用 MoonBit 实现的 Dhall 配置语言：在生成 JSON 前检查类型，用函数和类型参数复用配置，用导入拆分文件，并用语义哈希固定依赖。
 
-当前版本为 **0.1.5**。语言核心、类型检查、规范化、CBOR 和 SHA-256 均由 MoonBit 实现；文件和 HTTP 命令行由 Node.js 适配器提供。已通过固定 Dhall 规范快照的全部 1,525 项官方审计用例。准确范围见 [兼容性说明](docs/compatibility.md)。
+当前版本为 **0.1.6**。语言核心、类型检查、规范化、CBOR 和 SHA-256 均由 MoonBit 实现；文件和 HTTP 命令行由 Node.js 适配器提供。已通过固定 Dhall 规范快照的全部 1,525 项官方审计用例。准确范围见 [兼容性说明](docs/compatibility.md)。
 
 ```dhall
 let Port = Natural
@@ -85,7 +85,7 @@ python -m http.server 8000 --bind 127.0.0.1
 在已有的 MoonBit 项目中安装库：
 
 ```sh
-moon add Charles67676767/MoonDhall@0.1.5
+moon add Charles67676767/MoonDhall@0.1.6
 ```
 
 在使用该库的 `moon.pkg` 中添加：
@@ -124,6 +124,8 @@ moon build --target all --deny-warn
 moon test --target all --deny-warn
 python scripts/check_cli.py
 python scripts/conformance.py
+python scripts/check_roundtrip.py
+python scripts/check_distribution.py
 moon info
 moon fmt --check
 ```
@@ -137,6 +139,8 @@ python scripts/conformance.py --audit --http-fixtures --report .local/upstream-a
 审计记录每个用例的结果。规范化用例对照上游预期正常形式，导入用例则按上游说明比较两边的 beta 规范化结果。导入审计实现了上游测试文档列出的服务路由。指定 --http-fixtures 时，审计通过本地 HTTP 和 HTTPS 发送请求，需要 OpenSSL 生成临时测试证书。CLI 集成测试另外验证 Node.js 适配层。[审计快照](docs/upstream-audit.json) 记录完整范围，回归清单的通过率不代表完整标准兼容。
 
 GitHub Actions 覆盖检查、构建、四后端测试、示例、CLI、固定回归清单和完整审计，实际状态见 [Actions](https://github.com/Charles67676767/MoonDhall/actions)。
+
+严格核验的功能对应关系与附加往返检查见 [验收验证说明](docs/verification.md)。
 
 ## 来源与许可证
 

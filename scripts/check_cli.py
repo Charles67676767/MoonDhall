@@ -8,6 +8,7 @@ import hashlib
 import os
 import subprocess
 import threading
+import ssl
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "scripts/moondhall.mjs"
@@ -49,6 +50,9 @@ def main():
         r'\(x : Text) -> "\${HOME} ${x} \${TAIL}"',
         r'\(x : Text) -> "quote \" slash \\\${HOME} ${x}\t\n"',
         "-0.0", "0.0", "{ value = -0.0 }",
+        "List/length (let x = 0 in Bool)",
+        r'\(f : Type -> Type) -> f (List Bool)',
+        r'(\(p : True === True) -> 1) (assert : True === True)',
     ]:
         expected_type = require(run("check", "-e", source))
         expected_hash = require(run("hash", "-e", source))
@@ -89,6 +93,17 @@ def main():
         (temp / "bad-import.dhall").write_text("./bad.dhall")
         reject(run("json", temp / "bad-import.dhall"), "Imported from"); count += 1
         require(run("json", "-e", "missing ? 7"), "7"); count += 1
+        env = {**os.environ, "MOONDHALL_VALUE": "42"}
+        for mode, expected in [("", "42"), (" as Text", '"42"'),
+                               (" as Bytes", '"0x3432"'), (" as Location", '"MOONDHALL_VALUE"')]:
+            require(run("json", "-e", "env:MOONDHALL_VALUE" + mode, env=env), expected)
+            count += 1
+        for source in ['"unterminated', 'True + 1']:
+            (temp / "invalid.dhall").write_text(source)
+            (temp / "fallback.dhall").write_text('./invalid.dhall ? 9')
+            reject(run("json", temp / "fallback.dhall")); count += 1
+        (temp / "invalid.dhall").write_bytes(b"\xff")
+        reject(run("json", temp / "fallback.dhall")); count += 1
 
         (temp / "raw bytes.bin").write_bytes(b"\x00\xff")
         (temp / "raw.dhall").write_text('./"raw bytes.bin" as Bytes')
@@ -98,6 +113,7 @@ def main():
                 '"09:00:00.00000000000000000001"'); count += 1
 
         requests = []
+        header_observations = []
         mutable = {"body": b"42", "status": 200}
         path_cases = [
             ('./"child file.dhall"', "/paths/child%20file.dhall"),
@@ -113,6 +129,7 @@ def main():
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
                 requests.append(self.path)
+                header_observations.append((self.path, self.headers.get("Test")))
                 bodies = {"/root": b"./child", "/child": b"40 + 2", "/remote-env": b"env:MOONDHALL_SECRET"}
                 bodies.update(routes)
                 if self.path == "/mutable":
@@ -130,7 +147,10 @@ def main():
                     bodies.update({"/with-header": b"./inherited-header", "/inherited-header": b"True"})
                 if self.path not in bodies:
                     self.send_response(404); self.end_headers(); return
-                self.send_response(200); self.end_headers()
+                self.send_response(200)
+                if self.path == "/cors-allowed":
+                    self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
                 self.wfile.write(bodies[self.path])
             def log_message(self, *args):
                 pass
@@ -208,6 +228,43 @@ def main():
             require(run("json", "-e", url + "/not-found ? 9", "--cache-dir", cache), "9"); count += 1
             reject(run("json", "-e", url + "/remote-env", "--cache-dir", cache), "cannot access environment"); count += 1
             require(run("json", "-e", url + "/not-cached ? 10", "--cache-dir", cache, "--offline"), "10"); count += 1
+            # The real Node adapter must handle HTTPS and cross-origin policy too.
+            key, cert = temp / "key.pem", temp / "cert.pem"
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                            "-days", "1", "-subj", "/CN=127.0.0.1",
+                            "-addext", "subjectAltName=IP:127.0.0.1",
+                            "-keyout", str(key), "-out", str(cert)], check=True, capture_output=True)
+            tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            tls.load_cert_chain(cert, key)
+            secure = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            secure.socket = tls.wrap_socket(secure.socket, server_side=True)
+            secure_thread = threading.Thread(target=secure.serve_forever, daemon=True)
+            secure_thread.start()
+            secure_url = "https://127.0.0.1:" + str(secure.server_port)
+            trust = {**os.environ, "NODE_EXTRA_CA_CERTS": str(cert)}
+            routes.update({"/cors-allowed": b"42", "/raw": b"\x00\xff",
+                           "/invalid-utf8": b"\xff",
+                           "/cross-allowed": (secure_url + "/cors-allowed").encode(),
+                           "/cross-blocked": (secure_url + "/child").encode()})
+            try:
+                require(run("json", "-e", secure_url + "/root", env=trust), "42"); count += 1
+                require(run("json", "-e", secure_url + "/child as Text", env=trust), '"40 + 2"'); count += 1
+                require(run("json", "-e", secure_url + "/raw as Bytes", env=trust), '"0x00ff"'); count += 1
+                reject(run("json", "-e", secure_url + "/invalid-utf8 ? 9", env=trust)); count += 1
+                reject(run("json", "-e", secure_url + '/invalid-utf8 as Text ? "fallback"', env=trust)); count += 1
+                require(run("json", "-e", secure_url + "/invalid-utf8 as Bytes", env=trust), '"0xff"'); count += 1
+                for i, (_, target) in enumerate(path_cases):
+                    before = len(requests)
+                    require(run("json", "-e", secure_url + f"/paths/case{i}", env=trust), "42")
+                    assert requests[before:] == [f"/paths/case{i}", target]
+                    count += 1
+                require(run("json", "-e", url + '/cross-allowed using (toMap { Test = "example" })',
+                            env=trust), "42")
+                assert header_observations[-1] == ("/cors-allowed", None); count += 1
+                reject(run("json", "-e", url + "/cross-blocked", env=trust)); count += 1
+                reject(run("json", "-e", secure_url + "/root")); count += 1
+            finally:
+                secure.shutdown(); secure.server_close(); secure_thread.join()
         finally:
             server.shutdown(); server.server_close(); thread.join()
     print("CLI integration: " + str(count) + " checks passed")

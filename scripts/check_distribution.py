@@ -20,4 +20,6 @@ with ZipFile(archive) as package:
     page = package.read("examples/browser/index.html").decode("utf-8")
     assert 'href="../../LICENSE"' in page and 'href="../../NOTICE"' in page
     assert not any(name.startswith(".local/") for name in package.namelist())
+    assert not any("__pycache__" in Path(name).parts or name.endswith((".pyc", ".pyo"))
+                   for name in package.namelist())
 print("Distribution license and attribution checks passed")

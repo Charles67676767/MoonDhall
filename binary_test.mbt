@@ -88,3 +88,32 @@ test "binary decoder rejects malformed or trailing input" {
     assert_true(rejected, msg=hex)
   }
 }
+
+///|
+test "Double text preserves CBOR values across boundary and generated bit patterns" {
+  let mut bits = 0x123456789abcdef0UL
+  let samples = [
+    0UL, 0x8000000000000000UL, 1UL, 0x8000000000000001UL, 0x0010000000000000UL, 0x7fefffffffffffffUL,
+    0xffefffffffffffffUL, 0x7ff0000000000000UL, 0xfff0000000000000UL, 0x7ff8000000000001UL,
+  ]
+  for _ in 0..<256 {
+    bits = bits * 6364136223846793005UL + 1442695040888963407UL
+    samples.push(bits)
+  }
+  for bits in samples {
+    let expression = @MoonDhall.Real(bits.reinterpret_as_double())
+    let encoded = @MoonDhall.encode_expr(expression)
+    for
+      printed in [
+        @MoonDhall.format_expr(expression),
+        @MoonDhall.format_expr(@MoonDhall.decode(encoded)),
+      ] {
+      assert_eq(@MoonDhall.encode(printed), encoded, msg=printed)
+      assert_eq(
+        @MoonDhall.encode_expr(@MoonDhall.normalize(printed)),
+        encoded,
+        msg=printed,
+      )
+    }
+  }
+}

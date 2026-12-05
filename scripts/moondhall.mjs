@@ -105,7 +105,7 @@ const usage = [
 const operations = new Set(['json', 'check', 'normalize', 'format', 'hash', 'encode', 'decode']);
 const args = process.argv.slice(2);
 if (args.length === 0 || args.includes('--help')) { console.log(usage); process.exit(0); }
-if (args[0] === '--version') { console.log('MoonDhall 0.1.5'); process.exit(0); }
+if (args[0] === '--version') { console.log('MoonDhall 0.1.6'); process.exit(0); }
 const op = args.shift();
 let file = null, expression = null, output = null, offline = false;
 let cacheDir = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'dhall');
@@ -127,8 +127,7 @@ try {
     else file = a;
   }
   if (file !== null && expression !== null) throw new Error('Choose a file or --expression');
-  if (!fs.existsSync(bridge)) throw new Error('Only verified SHA-256 semantic imports are cached. --offline forbids network access.',
-'Build first: moon build --target js');
+  if (!fs.existsSync(bridge)) throw new Error('Build first: moon build --target js');
   const origin = pathToFileURL(path.resolve(file && file !== '-' ? file : '__stdin__.dhall')).href;
   const raw = expression !== null ? Buffer.from(expression) : fs.readFileSync(file && file !== '-' ? file : 0);
   if (raw.length > 1048576) throw new Error('Input exceeds 1 MiB');
@@ -228,7 +227,12 @@ try {
         location = response.url || location;
       } else throw new Error('Unsupported import scheme: ' + location);
       if (source !== null && Buffer.byteLength(source) > (mode === 'Bytes' ? 524288 : 262144)) throw new Error('Import exceeds 256 KiB');
-    } catch { source = null; }
+    } catch (error) {
+      if (error.code === 'ERR_ENCODING_INVALID_ENCODED_DATA') {
+        throw new Error('Invalid UTF-8 import: ' + location);
+      }
+      source = null;
+    }
     request.sources.push({ key, location, source });
   }
   if (result === undefined) throw new Error('Import request limit exceeded');

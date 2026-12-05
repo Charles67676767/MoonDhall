@@ -235,6 +235,66 @@ test "signed zero survives printed and CBOR round trips" {
 }
 
 ///|
+test "printed application arguments preserve expression boundaries" {
+  for
+    source in [
+      "List/length (let x = 0 in Bool)", "\\(f : Type -> Type) -> f (List Bool)",
+      "\\(id : forall (a : Type) -> a -> a) -> id (List Bool) [True, False]", "(\\(p : True === True) -> 1) (assert : True === True)",
+      "(\\(n : Natural) -> n) (let n = 2 in n)",
+    ] {
+    for
+      output in [
+        @MoonDhall.format(source),
+        @MoonDhall.format_expr(@MoonDhall.normalize(source)),
+        @MoonDhall.format_expr(@MoonDhall.decode(@MoonDhall.encode(source))),
+      ] {
+      assert_eq(
+        @MoonDhall.check(output).display(),
+        @MoonDhall.check(source).display(),
+      )
+      assert_eq(
+        @MoonDhall.semantic_hash(output),
+        @MoonDhall.semantic_hash(source),
+        msg=output,
+      )
+    }
+  }
+}
+
+///|
+test "declared configuration features compose into expected JSON" {
+  let source =
+    #|let Schema =
+    #|  { Type = { port : Natural, enabled : Bool }
+    #|  , default = { port = 8080, enabled = True }
+    #|  }
+    #|let service = Schema::{ port = 9090 }
+    #|in { service = service with enabled = False
+    #|   , labels = toMap { a = "x", b = "y" }
+    #|   , payload = 0x"00ff"
+    #|   , date = 2026-12-05
+    #|   , time = 01:02:03.0001
+    #|   , zone = +08:00
+    #|   }
+  let expected =
+    #|{ service = { port = 9090, enabled = False }
+    #|, labels = [ { mapKey = "a", mapValue = "x" }, { mapKey = "b", mapValue = "y" } ]
+    #|, payload = 0x"00ff", date = 2026-12-05, time = 01:02:03.0001, zone = +08:00 }
+  for
+    output in [
+      source,
+      @MoonDhall.format_expr(@MoonDhall.normalize(source)),
+      @MoonDhall.format_expr(@MoonDhall.decode(@MoonDhall.encode(source))),
+    ] {
+    assert_eq(
+      @MoonDhall.semantic_hash(output),
+      @MoonDhall.semantic_hash(expected),
+    )
+    assert_eq(@MoonDhall.to_json(output), @MoonDhall.to_json(expected))
+  }
+}
+
+///|
 test "Integer to Double uses round to nearest ties to even" {
   assert_eq(
     @MoonDhall.to_json("Integer/toDouble +9007199254740993"),

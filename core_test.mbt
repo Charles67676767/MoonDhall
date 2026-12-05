@@ -71,7 +71,7 @@ test "lists can contain records and typed empty lists" {
   assert_eq(@MoonDhall.to_json("[] : List Natural"), "[]")
   assert_eq(
     @MoonDhall.check("[] : List (Natural -> Natural)").display(),
-    "List ((Natural -> Natural))",
+    "(List (Natural -> Natural))",
   )
 }
 
