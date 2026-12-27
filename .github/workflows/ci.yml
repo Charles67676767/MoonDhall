@@ -18,10 +18,12 @@ jobs:
           node-version: '24'
       - name: Install pinned MoonBit toolchain
         run: |
-          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- '1.0.0-rc1+3c0520448'
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- '1.0.0-rc3+59b6157b9'
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       - name: Toolchain version
-        run: moon version --all
+        run: |
+          moon version --all
+          moonc -v 2>&1 | grep -F "1.0.0-rc3+59b6157b9"
       - name: Check all backends
         run: moon check --target all --deny-warn
       - name: Build all backends

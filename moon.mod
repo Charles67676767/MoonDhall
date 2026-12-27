@@ -11,7 +11,7 @@
 
 name = "Charles67676767/MoonDhall"
 
-version = "0.1.6"
+version = "0.1.7"
 
 readme = "README.md"
 

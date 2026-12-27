@@ -8,6 +8,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 
+class ImportSizeError extends Error {}
+
 function originHeaders() {
   if (Object.hasOwn(process.env, 'DHALL_HEADERS')) {
     return {
@@ -105,7 +107,7 @@ const usage = [
 const operations = new Set(['json', 'check', 'normalize', 'format', 'hash', 'encode', 'decode']);
 const args = process.argv.slice(2);
 if (args.length === 0 || args.includes('--help')) { console.log(usage); process.exit(0); }
-if (args[0] === '--version') { console.log('MoonDhall 0.1.6'); process.exit(0); }
+if (args[0] === '--version') { console.log('MoonDhall 0.1.7'); process.exit(0); }
 const op = args.shift();
 let file = null, expression = null, output = null, offline = false;
 let cacheDir = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'dhall');
@@ -204,7 +206,7 @@ try {
         source = value === undefined ? null : decodeResource(Buffer.from(value));
       } else if (location.startsWith('file:')) {
         const bytes = fs.readFileSync(fileURLToPath(location));
-        if (bytes.length > 262144) throw new Error('Import exceeds 256 KiB');
+        if (bytes.length > 262144) throw new ImportSizeError('Import exceeds 256 KiB');
         source = decodeResource(bytes);
       } else if (/^https?:/.test(location)) {
         if (offline) throw new Error('Remote import is unavailable in offline cache');
@@ -214,20 +216,21 @@ try {
           const allowed = response.headers.get('access-control-allow-origin');
           if (allowed !== '*' && allowed !== new URL(parent).origin) throw new Error('Cross-origin import denied by CORS');
         }
-        const reader = response.body.getReader();
+        const reader = response.body?.getReader();
         const chunks = []; let length = 0;
-        while (true) {
+        while (reader) {
           const { value, done } = await reader.read();
           if (done) break;
           length += value.length;
-          if (length > 262144) { await reader.cancel(); throw new Error('Import exceeds 256 KiB'); }
+          if (length > 262144) { await reader.cancel().catch(() => {}); throw new ImportSizeError('Import exceeds 256 KiB'); }
           chunks.push(value);
         }
         source = decodeResource(Buffer.concat(chunks));
         location = response.url || location;
       } else throw new Error('Unsupported import scheme: ' + location);
-      if (source !== null && Buffer.byteLength(source) > (mode === 'Bytes' ? 524288 : 262144)) throw new Error('Import exceeds 256 KiB');
+      if (source !== null && Buffer.byteLength(source) > (mode === 'Bytes' ? 524288 : 262144)) throw new ImportSizeError('Import exceeds 256 KiB');
     } catch (error) {
+      if (error instanceof ImportSizeError) throw error;
       if (error.code === 'ERR_ENCODING_INVALID_ENCODED_DATA') {
         throw new Error('Invalid UTF-8 import: ' + location);
       }

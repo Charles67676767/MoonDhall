@@ -2,7 +2,7 @@
 
 用 MoonBit 实现的 Dhall 配置语言：在生成 JSON 前检查类型，用函数和类型参数复用配置，用导入拆分文件，并用语义哈希固定依赖。
 
-当前版本为 **0.1.6**。语言核心、类型检查、规范化、CBOR 和 SHA-256 均由 MoonBit 实现；文件和 HTTP 命令行由 Node.js 适配器提供。已通过固定 Dhall 规范快照的全部 1,525 项官方审计用例。准确范围见 [兼容性说明](docs/compatibility.md)。
+当前版本为 **0.1.7**。语言核心、类型检查、规范化、CBOR 和 SHA-256 均由 MoonBit 实现；文件和 HTTP 命令行由 Node.js 适配器提供。已通过固定 Dhall 规范快照的全部 1,525 项官方审计用例。准确范围见 [兼容性说明](docs/compatibility.md)。
 
 ```dhall
 let Port = Natural
@@ -13,12 +13,12 @@ in { api = service "api" 8080, admin = service "admin" 9090 }
 
 ## 安装与运行
 
-需要 MoonBit 工具链（`moonc >= 1.0.0-rc1`）和 Node.js 20 或以上。CI 固定使用 `moonc 1.0.0-rc1+3c0520448`，库只依赖 MoonBit 标准库。native 后端另需 C 工具链。
+需要 MoonBit 工具链（`moonc >= 1.0.0-rc3`）和 Node.js 20 或以上。CI 固定使用 `moonc 1.0.0-rc3+59b6157b9`，库只依赖 MoonBit 标准库。native 后端另需 C 工具链。
 
 Linux / macOS 可安装与 CI 一致的工具链后核对版本：
 
 ```sh
-curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- '1.0.0-rc1+3c0520448'
+curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- '1.0.0-rc3+59b6157b9'
 export PATH="$HOME/.moon/bin:$PATH"
 moon version --all
 ```
@@ -68,8 +68,17 @@ moon run examples/services
 | 复用多服务配置，检查端口和字段类型 | [services](examples/services/config.dhall) | `node scripts/moondhall.mjs json examples/services/config.dhall` |
 | 跨文件共享默认值，选择环境并导入文本 | [imports](examples/imports/main.dhall) | `node scripts/moondhall.mjs json examples/imports/main.dhall` |
 | 带类型参数的配置复用，再做折叠和索引 | [polymorphic](examples/polymorphic/config.dhall) | `node scripts/moondhall.mjs json examples/polymorphic/config.dhall` |
+| 为开发、测试、生产环境生成独立配置 | [deploy](examples/deploy/service.dhall) | `node scripts/moondhall.mjs json examples/deploy/prod.dhall` |
 
-后两个示例附有预期 JSON，集成测试逐项核对。
+imports 和 polymorphic 附有预期 JSON，集成测试逐项核对。deploy 的三个入口复用同一个带类型的函数。下面的命令在当前目录生成三份配置文件。
+
+```sh
+for env in dev test prod; do
+  node scripts/moondhall.mjs json "examples/deploy/$env.dhall" -o "$env.json" || exit 1
+done
+```
+
+生产环境的预期输出为 `{"debug":false,"environment":"prod","host":"prod.example.org","replicas":4}`。如果副本数被误写为文本，类型检查会失败，CLI 不会写入输出文件。
 
 浏览器编辑器可通过 [WebAssembly 示例](examples/browser/index.html) 嵌入核心库。构建后从仓库根目录启动静态服务器：
 
@@ -85,7 +94,7 @@ python -m http.server 8000 --bind 127.0.0.1
 在已有的 MoonBit 项目中安装库：
 
 ```sh
-moon add Charles67676767/MoonDhall@0.1.6
+moon add Charles67676767/MoonDhall@0.1.7
 ```
 
 在使用该库的 `moon.pkg` 中添加：
@@ -117,6 +126,8 @@ let digest = @dhall.semantic_hash("{ port = 8080 }")
 库本身不访问网络或文件系统。宿主负责规范化资源位置、读取资源和 HTTP 策略，参见 [架构](docs/architecture.md)。低层 `alpha_normalize`、`beta_normalize` 面向规范测试和开放项处理，后者不负责类型检查。
 
 ## 测试与标准对照
+
+完整测试还需 Python 3.10+、Git 和 OpenSSL（支持 `req -addext`）。先执行下方的构建命令，再运行集成测试。浏览器示例另需按上文构建 release 产物，并用 Node.js 24 执行 `node scripts/check_browser.mjs`。
 
 ```sh
 moon check --target all --deny-warn

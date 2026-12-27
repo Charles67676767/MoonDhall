@@ -17,6 +17,9 @@ archive = ROOT / "_build/publish" / f"Charles67676767-MoonDhall-{version}.zip"
 with ZipFile(archive) as package:
     for name in ["LICENSE", "NOTICE", "SOURCES.md", "licenses/moonbit-core-LICENSE"]:
         assert package.read(name) == (ROOT / name).read_bytes(), f"Missing or altered {name}"
+    for name in ("service", "dev", "test", "prod"):
+        example = f"examples/deploy/{name}.dhall"
+        assert package.read(example) == (ROOT / example).read_bytes(), example
     page = package.read("examples/browser/index.html").decode("utf-8")
     assert 'href="../../LICENSE"' in page and 'href="../../NOTICE"' in page
     assert not any(name.startswith(".local/") for name in package.namelist())

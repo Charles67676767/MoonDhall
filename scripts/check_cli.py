@@ -105,6 +105,20 @@ def main():
         (temp / "invalid.dhall").write_bytes(b"\xff")
         reject(run("json", temp / "fallback.dhall")); count += 1
 
+        (temp / "invalid.dhall").write_bytes(b"1" + b" " * 262144)
+        reject(run("json", temp / "fallback.dhall"), "Import exceeds 256 KiB"); count += 1
+        for name, replicas, debug in [("dev", 1, True), ("test", 2, True), ("prod", 4, False)]:
+            target = temp / (name + ".json")
+            require(run("json", ROOT / "examples/deploy" / (name + ".dhall"), "-o", target), "")
+            assert json.loads(target.read_text()) == {
+                "environment": name, "host": name + ".example.org", "replicas": replicas, "debug": debug}
+            count += 1
+        (temp / "bad-deploy.dhall").write_text('./service.dhall "prod" "4" False')
+        (temp / "service.dhall").write_bytes((ROOT / "examples/deploy/service.dhall").read_bytes())
+        reject(run("json", temp / "bad-deploy.dhall", "-o", temp / "bad.json"))
+        assert not (temp / "bad.json").exists()
+        count += 1
+
         (temp / "raw bytes.bin").write_bytes(b"\x00\xff")
         (temp / "raw.dhall").write_text('./"raw bytes.bin" as Bytes')
         require(run("json", temp / "raw.dhall"), '"0x00ff"'); count += 1
@@ -132,6 +146,10 @@ def main():
                 header_observations.append((self.path, self.headers.get("Test")))
                 bodies = {"/root": b"./child", "/child": b"40 + 2", "/remote-env": b"env:MOONDHALL_SECRET"}
                 bodies.update(routes)
+                if self.path == "/empty":
+                    self.send_response(204)
+                    self.end_headers()
+                    return
                 if self.path == "/mutable":
                     self.send_response(mutable["status"])
                     self.send_header("Cache-Control", "no-store")
@@ -250,6 +268,11 @@ def main():
                 require(run("json", "-e", secure_url + "/root", env=trust), "42"); count += 1
                 require(run("json", "-e", secure_url + "/child as Text", env=trust), '"40 + 2"'); count += 1
                 require(run("json", "-e", secure_url + "/raw as Bytes", env=trust), '"0x00ff"'); count += 1
+                require(run("json", "-e", secure_url + '/empty as Text ? "backup"', env=trust), '""'); count += 1
+                require(run("json", "-e", secure_url + '/empty as Bytes', env=trust), '"0x"'); count += 1
+                reject(run("json", "-e", secure_url + '/empty ? 9', env=trust)); count += 1
+                routes["/too-large"] = b"1" + b" " * 262144
+                reject(run("json", "-e", secure_url + "/too-large ? 9", env=trust), "Import exceeds 256 KiB"); count += 1
                 reject(run("json", "-e", secure_url + "/invalid-utf8 ? 9", env=trust)); count += 1
                 reject(run("json", "-e", secure_url + '/invalid-utf8 as Text ? "fallback"', env=trust)); count += 1
                 require(run("json", "-e", secure_url + "/invalid-utf8 as Bytes", env=trust), '"0xff"'); count += 1
