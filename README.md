@@ -2,7 +2,7 @@
 
 用 MoonBit 实现的 Dhall 配置语言：在生成 JSON 前检查类型，用函数和类型参数复用配置，用导入拆分文件，并用语义哈希固定依赖。
 
-当前版本为 **0.1.7**。语言核心、类型检查、规范化、CBOR 和 SHA-256 均由 MoonBit 实现；文件和 HTTP 命令行由 Node.js 适配器提供。已通过固定 Dhall 规范快照的全部 1,525 项官方审计用例。准确范围见 [兼容性说明](docs/compatibility.md)。
+当前版本为 **0.1.8**。语言核心、类型检查、规范化、CBOR 和 SHA-256 均由 MoonBit 实现；文件和 HTTP 命令行由 Node.js 适配器提供。已通过固定 Dhall 规范快照的全部 1,525 项官方审计用例。准确范围见 [兼容性说明](docs/compatibility.md)。
 
 ```dhall
 let Port = Natural
@@ -94,22 +94,49 @@ python -m http.server 8000 --bind 127.0.0.1
 在已有的 MoonBit 项目中安装库：
 
 ```sh
-moon add Charles67676767/MoonDhall@0.1.7
+moon add Charles67676767/MoonDhall@0.1.8
 ```
 
-在使用该库的 `moon.pkg` 中添加：
+在项目根目录下新建 `cmd/readme` 目录，将以下内容保存为 `cmd/readme/moon.pkg`。
 
 ```text
 import {
   "Charles67676767/MoonDhall" @dhall,
 }
+
+pkgtype(kind: "executable")
 ```
 
+将以下完整程序保存为 `cmd/readme/main.mbt`。四次调用依次打印配置 JSON、语义哈希、推导出的函数类型和规范化结果。
+
 ```mbt
-let json = @dhall.to_json("let Port = Natural in { port = 8080 : Port }")
-let inferred = @dhall.check("\\(a : Type) -> \\(x : a) -> x")
-let normal_form = @dhall.normalize("let x = 1 in x + 2")
-let digest = @dhall.semantic_hash("{ port = 8080 }")
+///|
+fn main raise {
+  let json = @dhall.to_json("let Port = Natural in { port = 8080 : Port }")
+  let inferred = @dhall.check("\\(a : Type) -> \\(x : a) -> x")
+  let normal_form = @dhall.normalize("let x = 1 in x + 2")
+  let digest = @dhall.semantic_hash("{ port = 8080 }")
+
+  println(json)
+  println(digest)
+  println(inferred.display())
+  println(@dhall.format_expr(normal_form))
+}
+```
+
+在项目根目录运行以下命令。
+
+```sh
+moon run cmd/readme --deny-warn
+```
+
+预期输出为以下四行。
+
+```text
+{"port":8080}
+ac6dcbedfd98d28cba5fc86a70c2dffe0c3eb04e7992d4ae28514b0c858c7c9e
+(forall (_ : Type) -> (_ -> _@1))
+3
 ```
 
 | API | 行为 |
